@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autonomous Waking Agent</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--b:#262b36;--t:#e7e9ee;--m:#8a92a3;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--ac:#7c9cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}h1{font-size:22px;margin:0 0 4px}.sub{color:var(--m);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--b);border-radius:12px;padding:16px;margin-bottom:14px}
+input,button{font:inherit;border-radius:8px;border:1px solid var(--b);background:#0f1115;color:var(--t);padding:10px 12px}
+input{width:100%}button{background:var(--ac);color:#0b1020;border:0;font-weight:600;cursor:pointer}button.g{background:transparent;color:var(--t);border:1px solid var(--b)}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}.row>button{flex:0 0 auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.sleeping{background:#1e2a4a;color:var(--ac)}.running{background:#3a2f10;color:var(--warn)}.done{background:#12301d;color:var(--ok)}
+.meta{color:var(--m);font-size:13px}.log{font:12px/1.6 ui-monospace,monospace;color:var(--m);margin:10px 0 0;max-height:220px;overflow:auto;border-top:1px solid var(--b);padding-top:8px}
+.log .error{color:var(--bad)}.log .warn{color:var(--warn)}.ex{cursor:pointer;color:var(--ac);font-size:13px;margin-right:12px}
+</style></head><body><main>
+<h1>Autonomous Waking Agent</h1>
+<p class="sub">Give an objective &rarr; it schedules itself, shuts down completely, wakes on time, decides what's next.</p>
+<div class="card">
+  <input id="obj" placeholder='e.g. Wake up on December 25th, 2027, at 9 AM IST'>
+  <div class="row"><input id="tok" type="password" placeholder="Admin token (only if you set ADMIN_TOKEN)"><button id="go">Schedule</button></div>
+  <p class="meta" style="margin:10px 0 0">Try:
+    <span class="ex">in 2 minutes</span><span class="ex">every 3 minutes for 3 times</span><span class="ex">Wake up on December 25th, 2027, at 9 AM IST</span></p>
+  <p id="err" class="meta" style="color:var(--bad)"></p>
+</div>
+<div class="row" style="margin:0 0 10px"><span id="info" class="meta" style="align-self:center"></span><button class="g" id="rf">Refresh</button></div>
+<div id="list"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const ist=d=>d?new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'medium'})+' IST':'—';
+document.querySelectorAll('.ex').forEach(e=>e.onclick=()=>$('#obj').value=e.textContent);
+async function load(){
+  const r=await fetch('/api/agents');const j=await r.json();
+  $('#info').textContent=`state: ${j.backend} · scheduler: ${j.scheduler} · server time: ${ist(j.serverTime)}`;
+  $('#list').innerHTML=(j.agents||[]).map(a=>`<div class="card"><b>${esc(a.objective)}</b>
+   <span class="pill ${a.status}" style="float:right">${a.status}</span>
+   <div class="meta">id ${a.id} · wake-ups: ${a.wakeCount} · next: ${ist(a.nextWake)}</div>
+   <div class="log">${a.history.slice().reverse().map(h=>`<div class="${h.level}">${ist(h.at)} — ${esc(h.msg)}</div>`).join('')}</div></div>`).join('')||'<p class="meta">No agents yet.</p>';
+}
+$('#rf').onclick=load;
+$('#go').onclick=async()=>{
+  $('#err').textContent='';
+  const r=await fetch('/api/agents',{method:'POST',headers:{'Content-Type':'application/json',...($('#tok').value?{Authorization:'Bearer '+$('#tok').value}:{})},body:JSON.stringify({objective:$('#obj').value})});
+  const j=await r.json();if(!r.ok)$('#err').textContent=j.error;else{$('#obj').value='';load();}
+};
+load();
+</script></body></html>
